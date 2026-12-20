@@ -1,0 +1,32 @@
+version: '3'
+tasks:
+  build:
+    cmds:
+      - task: dependencies
+      - task: windows-resources
+      - wails3 generate bindings -ts -i
+      - task: '{{if eq .DEV "true"}}debug{{else}}release{{end}}'
+  windows-resources:
+    platforms: [windows]
+    vars:
+      TARGET_ARCH:
+        sh: go env GOARCH
+    sources: [build/windows/Yardmaster.ico, build/windows/Yardmaster.exe.manifest]
+    generates: ['rsrc_windows_{{.TARGET_ARCH}}.syso']
+    cmds:
+      - wails3 generate syso -arch {{.TARGET_ARCH}} -icon build/windows/Yardmaster.ico -manifest build/windows/Yardmaster.exe.manifest -out rsrc_windows_{{.TARGET_ARCH}}.syso
+  dependencies:
+    dir: frontend
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds: [npm ci --no-audit --no-fund]
+  debug:
+    cmds:
+      - go build -o bin/Yardmaster-dev.exe .
+  release:
+    cmds:
+      - go test ./...
+      - npm --prefix frontend run build
+      - go build -tags production -trimpath -ldflags="-s -w -H=windowsgui" -o bin/Yardmaster.exe .
+  run:
+    cmds: ['./bin/Yardmaster-dev.exe']

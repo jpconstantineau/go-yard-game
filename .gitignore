@@ -1,0 +1,17 @@
+# Build outputs and development tools
+/bin/
+/.task/
+/frontend/node_modules/
+/frontend/dist/*
+!/frontend/dist/.keep
+/frontend/bindings/
+*.exe
+*.dll
+*.syso
+*.test
+
+# Local saves, SQLite sidecars and embedded browser data
+*.db*
+*.sqlite*
+WebView/
+*.log

@@ -1,0 +1,14 @@
+{
+  "Cities":["Regina","Moose Jaw","Saskatoon","Winnipeg","Brandon","Thunder Bay","Calgary","Edmonton","Medicine Hat","Vancouver","Kamloops","Prince George","Lethbridge","Red Deer","Yorkton","Prince Albert"],
+  "Codes":["REG","MJW","SAS","WPG","BRN","THB","CGY","EDM","MDH","VAN","KAM","PRG","LET","RDR","YKT","PAT"],
+  "OneWay":[58,60,65,90,78,110,86,96,73,130,115,125,77,84,62,71],
+  "Order":[0,4,8,12,2,10,6,14,1,9,5,13,3,11,7,15],
+  "Active":[4,4,6,6,8,8,10,12,14,16],
+  "Intervals":[8,6,6,5,5,4,4,4,4,4,3.5,3,2.5,2.25,2,1.75],
+  "FirstSwitchSeconds":3.5,
+  "Names":["Boxcar","Tanker","Grain hopper","Gondola","Reefer","Flatcar"],
+  "Lengths":[1650,1500,1750,1550,1950,1400],
+  "Capacity":33000,"LevelSize":25,"StrikeLimit":5,
+  "Correct":10,"Miss":25,"Forced":10,"Departure":50,"Clean":100,"Full":250,
+  "CycleSeconds":480,"WeatherSeconds":90
+}

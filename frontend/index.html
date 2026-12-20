@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yardmaster</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body style="margin: 0; background: #141919">
+    <div id="app" inert></div>
+    <div id="loading">
+      <div class="loading-panel">
+        <img src="/src/mark.svg" width="68" height="56" alt="" />
+        <strong>YARD<span>MASTER</span></strong>
+        <div class="loading-rail" aria-hidden="true"></div>
+        <div role="status">Loading Yardmaster…</div>
+        <button hidden>Retry</button>
+      </div>
+    </div>
+    <script type="module">
+      import { afterPaint, startupFailed } from "/src/loading.ts";
+      afterPaint()
+        .then(() => import("/src/main.tsx"))
+        .catch(startupFailed);
+    </script>
+  </body>
+</html>
