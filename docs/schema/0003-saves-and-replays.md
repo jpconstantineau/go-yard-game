@@ -24,7 +24,9 @@ Capture the ordered receiving queue, every car and its movement, coupled cars, r
 
 ## Playback checks
 
-Sequential mode stores the next unplanned row for each rolling car separately from its physical switch row. The snapshot also keeps the manually selected car and switch. Record each successful up or down move with a signed step so playback can reproduce the gold circle. Earlier recordings omit this field and replay their original switch actions.
+The snapshot stores the last release tick so that pausing or closing the game preserves the empty queue countdown. The recording stores the first tick eligible for extra trains in `ExtraTrainsFrom`. New runs start at tick 1. Completed recordings without the field keep their original schedules. When resuming an older save, enable extra trains from the next tick and estimate the last release from the scheduled release and the current interval.
+
+Sequential mode stores which of the four switch rows each rolling car has answered, its reserved track, and the car and switch under the gold circle. Older saves store a count of consecutive answered rows. Convert that count to individual answers on resume. Record each successful up or down move with a signed step and each sequential direction with its car ID. This lets two cars plan different turns at a shared switch. Earlier recordings without a car ID replay their original physical switch actions.
 
 - Save while two cars compete for space, resume, then compare with uninterrupted play. The same cars should couple on the same tracks and earn the same points.
 - Restore just after an arrival, departure or level change. No train, award, return or level transition should occur twice.

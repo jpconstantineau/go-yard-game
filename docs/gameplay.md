@@ -23,17 +23,21 @@ In Individual mode, pressing a key toggles its switch. Each switch holds its pos
 | 3 | `D` `F` `H` `J` | 1–4, 5–8, 9–12, 13–16 |
 | 4 | `Z` `X` `C` `V` `B` `N` `M` `,` | 1–2, 3–4, 5–6, 7–8, 9–10, 11–12, 13–14, 15–16 |
 
-In sequential mode, the gold circle marks the earliest outstanding decision across moving cars. Left and right set a switch and immediately advance along the selected branch, even when confirming its existing direction. Up and down move the circle to the previous or next available switch on that car’s route without changing the switch settings. A manual selection stays focused until it is set, passed or unavailable. Up can revisit the last choice on a completed route while the car is still approaching it. Locked and passed switches are skipped. The leading car has priority at a shared switch. Both modes use the same yard and train schedules.
+In Sequential mode, the gold circle follows cars in release order. Left and right set a switch and advance immediately, even when confirming its existing direction. With no input, the circle advances as the car passes each switch. Control passes to the next car only when every available choice on the current route has been made or passed. A new launch or a pickup opening a track for a previous car cannot interrupt the current route.
+
+Up and down browse the current car’s route without setting switches. A manual selection stays focused until set, passed or unavailable. Answering a later switch leaves any skipped decisions open. Changing an earlier branch clears choices downstream of the change. If no other car needs a decision, Up can revisit the last available switch. The leading car retains physical priority at a shared switch. A following car can queue a different direction that takes effect when the switch clears. Both modes use the same yard and train schedules.
 
 Multiple cars can roll down the hump at once. Lock a switch as the front wheels enter it and release it when the rear wheels clear it. Early levels should generally have one moving car, building to three or four at advanced levels.
 
 Show the next three cars beside the hump in release order, including car type, destination code and track number. Each rolling car carries a destination code and colour marker matching the track.
 
-The route trace starts enabled. Toggle it with F3, the yard control or Settings. The trace stays solid green along the rails shared with the intended route. It turns dashed red at the first switch that sends the car elsewhere, including forced diversions. After the car passes that switch, the remaining trace stays red. Each trace stops at the nearest car still sharing its rails or the end of the track. The newest car’s destination has a gold outline on the track board. The launch panel shows the required first direction and time remaining before the switch commits.
+The route trace starts enabled. Toggle it with F3, the yard control or Settings. The trace stays solid green along the rails shared with the intended route. It turns dashed red at the first switch that sends the car elsewhere, including forced diversions. After the car passes that switch, the remaining trace stays red. Each trace stops at the nearest car still sharing its rails or the end of the track. The gold outline and launch panel follow the selected car in Sequential mode and the newest car in Individual mode. The launch panel shows the required first direction and time remaining before the switch commits.
 
 ## Receiving yard and traffic
 
 Road locomotives drop off complete trains in the receiving yard before going around to collect outbound trains. A dedicated yard locomotive feeds the trains over the hump in arrival order. The release interval is independent of the time between train arrivals.
+
+When the last queued car launches, show a countdown to the next train. After 10 seconds of empty queue time, wait for a scheduled arrival if it is due within the next 10 seconds, including exactly 10 seconds. Otherwise dispatch an extra inbound train immediately. Give it enough fresh cars to cover the gap to the next pickup at the current release rate, up to 24 cars. This arrival saves the game and leaves all pickups, scores and returning cars on their original schedules. A train waiting for space on full tracks already counts as queued.
 
 Choose destinations among active tracks with varying weights. Introduce occasional traffic surges at higher levels. For example, a grain shipment may produce several covered hoppers for Vancouver in quick succession. Tune the schedules for occasional congestion early and more frequent congestion later.
 
@@ -55,11 +59,11 @@ For each approaching car, disable any branch that leads only to inactive tracks 
 
 Reserve space for moving cars in release order. Move reservations as routes change and preserve a safe route for every released car. When two hoppers compete for the last space, the earlier car has priority. A pickup takes only coupled cars. Reservations for cars still rolling remain in force.
 
-When a car passes the first switch that puts the intended track out of reach, record whether that track could have accepted the car at that instant, accounting for earlier reservations. Use this decision when scoring the placement, even if a pickup frees the track before the car couples. For the full-train bonus, the coupled cars must leave less room than the shortest available car requires.
+When a car passes the first switch that puts the intended track out of reach, record whether that track could have accepted the car at that instant, accounting for earlier reservations. In Sequential mode, preserve a forced diversion if the destination was full when control passed to the next car. A later pickup cannot turn that diversion into a strike. For the full-train bonus, the coupled cars must leave less room than the shortest available car requires.
 
 ## Progression
 
-Start at level 1 and advance without pausing after every 25 correct assignments. Display progress within the level. The release cadence and active track count influence the timetable for each new round trip.
+Start at level 1 and advance without pausing after every 20 correct assignments. Display progress within the level. The release cadence and active track count influence the timetable for each new round trip.
 
 | Level | Active tracks | Seconds between cars |
 | --- | ---: | ---: |
@@ -97,7 +101,7 @@ Multiply positive awards by the current level. Penalties stay fixed. Score each 
 | All cars on a nonempty departure are correct | +100 additional | Unchanged |
 | Full departure with every car correct | +250 additional | Unchanged |
 
-End the run immediately on the fifth avoidable misroute in the streak. For example, two avoidable misroutes, a forced misroute and three more avoidable misroutes end the run. A correct placement after the forced misroute would reset the streak.
+End the run immediately on the third avoidable misroute in the streak. For example, two avoidable misroutes, a forced misroute and one more avoidable misroute end the run. A correct placement after the forced misroute would reset the streak.
 
 At level 2, a full and completely correct train earns (50 + 100 + 250) × 2 = 800 departure points. An empty pickup earns nothing. A mixed train with at least one correct car earns 100 departure points at that level.
 
@@ -148,13 +152,13 @@ For a continuous cut of 20 cars, the first car starts at time zero. The last cou
 
 For new departures, multiply each route's base one-way time by the larger of 1 and (active tracks × seconds per release ÷ 18). The three legs take equal time. Existing countdowns remain unchanged. The denominator is a playtest tuning value. Inbound train sizes vary with expected demand and receiving yard backlog.
 
-### Initial balance measurements
+### Balance measurements
 
 `TestDepartureLoads` runs an automated operator for three simulated hours at each fixed level, discarding the first 30 minutes. The operator selects the correct branch when possible. These samples use seed 42. The hold rate measures ticks beyond a scheduled release with no car released, including both empty queues and lack of space.
 
 | Level | Active tracks | Time for 20 uninterrupted cars | Pickups measured | Mean cars per pickup | Hold rate |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 4 | 160 s | 95 | 11.7 | 0.0% |
-| 6 | 8 | 84 s | 183 | 12.0 | 1.6% |
-| 10 | 16 | 84 s | 163 | 12.7 | 4.6% |
-| 16 | 16 | 40.25 s | 382 | 13.0 | 2.3% |
+| 6 | 8 | 84 s | 183 | 12.2 | 0.4% |
+| 10 | 16 | 84 s | 163 | 13.0 | 0.9% |
+| 16 | 16 | 40.25 s | 382 | 13.4 | 0.6% |

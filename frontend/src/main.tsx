@@ -314,7 +314,9 @@ function App() {
     codes = rules?.Codes ?? [],
     names = rules?.Names ?? [];
   const next = (y?.Trains ?? []).flatMap((i) => i.Cars ?? []).slice(0, 3);
-  const current = y?.Moving?.at(-1);
+  const current =
+    (seq ? y?.Moving?.find((car) => car.ID === y.FocusCar) : undefined) ??
+    y?.Moving?.at(-1);
   const number = (i: number) => String(i + 1).padStart(2, "0");
   const target = current?.Dest ?? next[0]?.Dest;
   const aligned = current?.Reserved === current?.Dest;
@@ -537,11 +539,12 @@ function App() {
             )}
             {spots?.switches.map((pos, i) => {
               const direction = y.Right![i] ? "↘" : "↙";
-              const state = y.Locked![i]
-                ? "locked"
-                : (seq ? y.Focus : y.IndividualFocus) === i
+              const state =
+                (seq ? y.Focus : y.IndividualFocus) === i
                   ? "focus"
-                  : "";
+                  : y.Locked![i]
+                    ? "locked"
+                    : "";
               if (seq)
                 return (
                   <span key={i} style={pos} className={"turnout " + state}>
@@ -626,7 +629,9 @@ function App() {
           )}
           <div className="preview">
             <small>
-              NEXT · FROM {codes[y.Trains?.[0]?.Origin ?? -1] ?? "—"}
+              {y.Trains?.length
+                ? "NEXT · FROM " + codes[y.Trains[0].Origin]
+                : "NEXT TRAIN IN " + clock(data!.NextTrain - y.Tick)}
             </small>
             <div className="manifest">
               {next.map((c) => (
@@ -652,7 +657,8 @@ function App() {
               </div>
             )}
             <div>
-              {weather(y)} &nbsp;·&nbsp; {y.Trains?.length ?? 0} trains queued
+              {weather(y)} &nbsp;·&nbsp; {y.Trains?.length ?? 0}{" "}
+              {y.Trains?.length === 1 ? "train" : "trains"} queued
             </div>
             {guideButton}
             {y.Tick - y.LastAt < 55 && <b>{y.Last}</b>}
@@ -879,18 +885,18 @@ function App() {
                   F3 toggles the route trace. Follow the solid green line to the
                   first switch where it turns dashed red. That switch sends the
                   car off course. The line stops at the next car. The gold
-                  outline marks the newest car’s destination.
+                  outline marks the destination shown beside the hump.
                 </p>
                 <p>
                   {seq
-                    ? "Press ← or → to set the switch in the gold circle and advance immediately. Use ↑ to go back or ↓ to look ahead without changing the route. You can revisit a switch until the car passes it. Locked switches are skipped."
+                    ? "The gold circle follows one car until you set or pass its last switch. ← and → choose a direction. If a car ahead is using the switch, your choice takes effect when it clears. ↑ and ↓ move the circle without changing the route."
                     : "In individual mode, press the key on a switch or click it to flip its arrow. Dark switches are locked."}{" "}
                   Change modes in Settings.
                 </p>
                 <p>
-                  Clocks show the next pickup. A full track forces a diversion.
-                  Five avoidable mistakes in a row end the shift. Sort 25
-                  correctly to level up.
+                  Clocks show the next pickup. A full track forces a diversion.{" "}
+                  {data?.StrikeLimit} avoidable mistakes in a row end the shift.
+                  Sort {data?.LevelSize} correctly to level up.
                 </p>
                 <p>
                   Scroll to zoom, drag to rotate, Home to reset. Space or Esc

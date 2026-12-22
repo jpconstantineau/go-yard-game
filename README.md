@@ -8,14 +8,18 @@ Launch `bin/Yardmaster.exe` after building. The question mark in the arcade menu
 
 Yardmaster opens maximized. Sequential is the default control mode. Change it in Settings and Yardmaster remembers your choice across launches for all operators, including when you resume a saved shift.
 
-- **Sequential switches** — Press ← or → to set the switch in the gold circle and advance immediately, even if it already points that way. Press ↑ to go back or ↓ to look ahead without changing the route. The circle skips locked and passed switches. Once the route is set, ↑ reopens the last available switch.
+- **Sequential switches** — The gold circle stays with the lead car until you set or pass all its available switches. Press ← or → to choose a direction and advance immediately. If a car ahead still occupies the switch, your choice takes effect when it clears. Press ↑ or ↓ to browse the current route without setting a switch. If no other car needs a decision, ↑ reopens the last available switch.
 - **Individual switches** — Use `5`, then `R Y`, then `D F H J`, then `Z X C V B N M ,` from the hump outward. Click a switch or tap its key to reverse it. Dark switches are locked.
-- **Route trace** — Press F3 or use Settings to toggle the guide. The line stays solid green until the first switch that sends the car off course, then turns dashed red. Correct that switch to see how far the green line extends. Each line stops at the next car or the end of the track. The gold outline marks the newest car’s target on the bottom board.
+- **Route trace** — Press F3 or use Settings to toggle the guide. The line stays solid green until the first switch that sends the car off course, then turns dashed red. Correct that switch to see how far the green line extends. Each line stops at the next car or the end of the track. The gold outline marks the destination shown beside the hump.
 - **Camera** — Drag to rotate, scroll to zoom and press Home to reset.
 - **Inspect the yard** — Press F2 or click the camera. Cycle through both locomotives, six freight cars, switch fan and grain terminal with the arrow keys. Drag to orbit, scroll to zoom and press Escape to close. A live shift pauses during inspection.
 - **Pause** — Press Space or Escape to pause and save. The clock stops while paused or closed.
 
-The first four tracks are Regina, Brandon, Medicine Hat and Lethbridge. Look just left of the hump for the latest destination and first-switch countdown. The next three cars appear just right of the hump. New shifts give you 3.5 seconds before the first switch at level one. That window shortens by a quarter second per level until level ten. Each correct assignment resets the mistake count. Five consecutive avoidable mistakes end the shift. A forced diversion costs points but leaves the streak unchanged.
+The first four tracks are Regina, Brandon, Medicine Hat and Lethbridge. Look just left of the hump for the current destination and first-switch countdown. The next three cars appear just right of the hump. New shifts give you 3.5 seconds before the first switch at level one. That window shortens by a quarter second per level until level ten.
+
+When the receiving yard empties, the preview counts down to the next train. After 10 seconds, an extra train arrives unless a scheduled train is due within the next 10 seconds. The pickup clocks keep running as usual.
+
+By default, 20 correct assignments advance you one level. Three consecutive avoidable mistakes end the shift. Each correct assignment resets the mistake count. A forced diversion costs points but leaves the streak unchanged. Saved shifts and replays retain their original scoring and level rules.
 
 ## Build on Windows
 

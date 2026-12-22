@@ -71,15 +71,15 @@ func TestReturnAndScoring(t *testing.T) {
 }
 func TestGameOverAndForced(t *testing.T) {
 	y := testYard(t)
-	for i := range 6 {
+	for i := range 4 {
 		c := y.car(0)
 		y.Tracks[1].Reserved = c.Length
-		y.couple(Rolling{Car: c, Reserved: 1, Forced: i == 3})
-		if y.Over != (i == 5) {
+		y.couple(Rolling{Car: c, Reserved: 1, Forced: i == 2})
+		if y.Over != (i == 3) {
 			t.Fatalf("over on %d", i)
 		}
 	}
-	if y.Score != -135 || y.Streak != 5 {
+	if y.Score != -85 || y.Streak != 3 {
 		t.Fatal(y.Score, y.Streak)
 	}
 }
@@ -111,17 +111,30 @@ func TestReservations(t *testing.T) {
 		t.Fatal("miss must be forced")
 	}
 }
+
+// A sequential player can set the highlighted switch before the car reaches
+// the preceding one. Choose the branch for the highlighted row and car.
+func planNextSwitch(y *Yard) {
+	if y.Focus < 0 {
+		return
+	}
+	for _, c := range y.Moving {
+		if c.ID != y.FocusCar {
+			continue
+		}
+		for row := c.Row; row < 4; row++ {
+			if c.switchAt(row) == y.Focus {
+				y.input(Action{Switch: y.Focus, Sequential: true, CarID: y.FocusCar, Right: c.Dest&(8>>row) != 0})
+				return
+			}
+		}
+	}
+}
+
 func TestLongShift(t *testing.T) {
 	y := testYard(t)
 	for i := range 50000 {
-		if y.Focus >= 0 {
-			for _, c := range y.Moving {
-				if c.Node == y.Focus {
-					y.input(Action{Switch: c.Node, Sequential: true, Right: c.Dest&(8>>c.Row) != 0})
-					break
-				}
-			}
-		}
+		planNextSwitch(y)
 		y.step()
 		for _, tr := range y.Tracks {
 			if tr.Reserved < 0 || tr.Reserved+tr.Used > y.Rules.Capacity {
@@ -146,12 +159,7 @@ func TestDepartureLoads(t *testing.T) {
 		y.Level = level
 		loads, samples, held := 0, 0, 0
 		for range 3 * 3600 * hz {
-			for _, c := range y.Moving {
-				if c.Row < 4 && y.Focus == c.Node {
-					y.input(Action{Switch: c.Node, Right: c.Dest&(8>>c.Row) != 0, Sequential: true})
-					break
-				}
-			}
+			planNextSwitch(y)
 			y.step()
 			if y.Over {
 				t.Fatalf("level %d ended at %d", level, y.Tick)
@@ -238,7 +246,7 @@ func TestSaveResumeAndReplay(t *testing.T) {
 
 func TestLevelAndCleanFullBonus(t *testing.T) {
 	y := testYard(t)
-	y.Progress = y.Rules.LevelSize - 1
+	y.Progress = 19
 	c := y.car(0)
 	y.Tracks[0].Reserved = c.Length
 	y.couple(Rolling{Car: c, Reserved: 0})

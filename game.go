@@ -16,10 +16,11 @@ type Score struct {
 	Score, Level, Sorted int
 }
 type Recording struct {
-	Version int
-	Seed    uint32
-	Rules   Rules
-	Inputs  []Action
+	Version         int
+	Seed            uint32
+	Rules           Rules
+	Inputs          []Action
+	ExtraTrainsFrom int `json:",omitempty"`
 }
 type Game struct {
 	mu                sync.Mutex
@@ -35,13 +36,15 @@ type Game struct {
 	last              time.Time
 }
 type Frame struct {
-	Yard           *Yard
-	Mode, Profile  string
-	Scores         []Score
-	Saved, Replay  bool
-	ConfirmReplace bool
-	Countdown      int
-	Sounds         []string
+	Yard                   *Yard
+	Mode, Profile          string
+	Scores                 []Score
+	Saved, Replay          bool
+	ConfirmReplace         bool
+	Countdown              int
+	NextTrain              int
+	LevelSize, StrikeLimit int
+	Sounds                 []string
 }
 
 var errConfirmReplace = errors.New("confirm replacing the current save")
@@ -170,6 +173,10 @@ func (g *Game) tickDemo() {
 			g.attract()
 			return
 		}
+		// Preserve the random sequence of older runs up to the tick when
+		// the player resumed with the new traffic rule, if ever.
+		from := g.recording.ExtraTrainsFrom
+		y.scheduledOnly = from == 0 || y.Tick+1 < from
 		for g.cursor < len(g.recording.Inputs) && g.recording.Inputs[g.cursor].Tick == y.Tick {
 			y.input(g.recording.Inputs[g.cursor])
 			g.cursor++
@@ -251,7 +258,7 @@ func (g *Game) command(cmd string, value string) error {
 		}
 		seed := uint32(time.Now().UnixNano())
 		g.yard = newYard(g.rules, seed, false)
-		g.recording = Recording{Version: 1, Seed: seed, Rules: g.rules}
+		g.recording = Recording{Version: 1, Seed: seed, Rules: g.rules, ExtraTrainsFrom: 1}
 		g.mode = "play"
 		g.countdown = hz * 3
 		return g.save()
@@ -266,6 +273,20 @@ func (g *Game) command(cmd string, value string) error {
 			if json.Unmarshal(state, &restore) != nil || json.Unmarshal(raw, &rec) != nil || rec.Version != 1 {
 				return errors.New("incompatible save")
 			}
+			if rec.ExtraTrainsFrom == 0 {
+				rec.ExtraTrainsFrom = restore.Tick + 1
+				restore.LastRelease = max(0, restore.Next-restore.interval())
+			}
+			// Older snapshots selected the nearest deadline across cars.
+			// Restore any advance decisions before recomputing the circle.
+			for i := range restore.Moving {
+				car := &restore.Moving[i]
+				for row := range min(car.Planned, len(car.Answered)) {
+					car.Answered[row] = true
+				}
+				car.Planned = 0
+			}
+			restore.focusNext()
 			g.yard = &restore
 			g.recording = rec
 		} else if g.mode != "pause" {
@@ -295,6 +316,7 @@ func (g *Game) command(cmd string, value string) error {
 		case "down":
 			a.Move = 1
 		case "right", "left":
+			a.CarID = y.FocusCar
 		default:
 			if !strings.HasPrefix(cmd, "switch:") {
 				return nil
@@ -348,5 +370,16 @@ func (g *Game) Frame(cmd, value string) (Frame, error) {
 	}
 	sounds := g.yard.Sounds
 	g.yard.Sounds = nil
-	return Frame{Yard: g.yard, Mode: g.mode, Profile: g.profile, Scores: g.scores, Saved: g.saved, ConfirmReplace: confirm, Replay: g.best != nil, Countdown: (g.countdown + hz - 1) / hz, Sounds: sounds}, nil
+	// Menu help describes a new shift, even while an older run is replaying.
+	rules := g.yard.Rules
+	if g.mode == "menu" {
+		rules = g.rules
+	}
+	nextTrain, _ := g.yard.nextTrain()
+	return Frame{
+		Yard: g.yard, Mode: g.mode, Profile: g.profile, Scores: g.scores,
+		Saved: g.saved, ConfirmReplace: confirm, Replay: g.best != nil,
+		Countdown: (g.countdown + hz - 1) / hz, Sounds: sounds, NextTrain: nextTrain,
+		LevelSize: rules.LevelSize, StrikeLimit: rules.StrikeLimit,
+	}, nil
 }

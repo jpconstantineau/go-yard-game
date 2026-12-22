@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"slices"
 )
@@ -55,7 +56,8 @@ type Rolling struct {
 	Car
 	Start, Duration, Row, Node, Reserved int
 	ExtraApproach                        int
-	Planned                              int // first row still to set, independent of the car's physical Row
+	Answered                             [4]bool
+	Planned                              int `json:",omitempty"` // earlier saves recorded a contiguous prefix
 	Path                                 []int
 	Diverted, Forced, Acknowledged       bool
 }
@@ -73,12 +75,15 @@ type Action struct {
 	Tick, Switch      int
 	Right, Sequential bool
 	Move              int `json:",omitempty"`
+	CarID             int `json:",omitempty"`
 }
 type Yard struct {
 	Rules                                                            Rules
 	Seed                                                             uint32
 	Tick, Level, Progress, Score, Streak, Serial, Next, Focus, Surge int
-	IndividualFocus, ManualCar                                       int
+	IndividualFocus, ManualCar, FocusCar                             int
+	LastRelease                                                      int
+	scheduledOnly                                                    bool // playback before extra trains were introduced
 	Tracks                                                           []Track
 	Trains                                                           []Train
 	Moving                                                           []Rolling
@@ -138,16 +143,14 @@ func newYard(r Rules, seed uint32, demo bool) *Yard {
 			t.Used += c.Length
 		}
 	}
-	y.arrive(r.Order[0], 7)
-	y.arrive(r.Order[1], 7)
+	y.arrive(r.Order[0], 7, nil)
+	y.arrive(r.Order[1], 7, nil)
 	y.refresh()
 	return y
 }
 
-func (y *Yard) arrive(origin, n int) {
-	t := &y.Tracks[origin]
-	cars := slices.Clone(t.Returns)
-	t.Returns = nil
+func (y *Yard) arrive(origin, n int, returning []Car) {
+	cars := slices.Clone(returning)
 	for range n {
 		d := y.Rules.Order[y.random(y.count())]
 		if y.Surge >= 0 && y.random(4) == 0 {
@@ -160,6 +163,30 @@ func (y *Yard) arrive(origin, n int) {
 	}
 	y.Trains = append(y.Trains, Train{origin, cars})
 }
+
+// When the receiving yard is empty, report the next arrival tick and how
+// many fresh cars to dispatch. A scheduled train needs no extra cars.
+func (y *Yard) nextTrain() (tick, extraCars int) {
+	if len(y.Trains) > 0 {
+		return 0, 0
+	}
+	due := math.MaxInt
+	for _, t := range y.Tracks {
+		if t.Active {
+			due = min(due, t.Due)
+		}
+	}
+	// Start counting when the last queued car launches, even if it's still
+	// rolling. Recheck the lookahead on resuming a long-idle older save.
+	check := max(y.LastRelease+10*hz, y.Tick)
+	if y.scheduledOnly || due <= check+10*hz {
+		return due, 0
+	}
+	// Supply just enough releases to reach the pickup, up to a normal
+	// inbound train's maximum size. The first car can launch on arrival.
+	return check, min(24, 1+(due-check-1)/y.interval())
+}
+
 func (y *Yard) message(s string) { y.Last = s; y.LastAt = y.Tick }
 func (y *Yard) sound(s string)   { y.Sounds = append(y.Sounds, s) }
 func (y *Yard) visit(i int) {
@@ -173,7 +200,8 @@ func (y *Yard) visit(i int) {
 	}
 	target := trip / (y.interval() * y.count())
 	n := max(1, min(24, target+(24-queued)/3))
-	y.arrive(i, n)
+	y.arrive(i, n, t.Returns)
+	t.Returns = nil
 	y.Arrivals++
 	t.LastVisit = y.Tick
 	t.Due = y.Tick + trip
@@ -248,6 +276,7 @@ func (y *Yard) release() {
 	extra := max(0, min(first, y.interval()-9)-duration*16/100)
 	y.Moving = append(y.Moving, Rolling{Car: c, Start: y.Tick, Duration: duration + extra, ExtraApproach: extra, Reserved: dest, Path: []int{}})
 	y.Tracks[dest].Reserved += c.Length
+	y.LastRelease = y.Tick
 	y.Next = y.Tick + y.interval()
 	y.sound("release")
 }
@@ -258,6 +287,7 @@ func (c Rolling) crossing(row int) int {
 func (y *Yard) refresh() {
 	y.IndividualFocus = -1
 	soon := int(^uint(0) >> 1)
+	var claimed [15]bool
 	clear(y.Locked)
 	for i := range y.Locked {
 		length := slices.Min(y.Rules.Lengths)
@@ -271,9 +301,24 @@ func (y *Yard) refresh() {
 	}
 	for _, c := range y.Moving {
 		if c.Row > 0 && y.Tick-c.crossing(c.Row-1) < 9 {
-			y.Locked[c.Path[c.Row-1]] = true
+			node := c.Path[c.Row-1]
+			y.Locked[node], claimed[node] = true, true
+			y.Right[node] = c.Reserved&(8>>(c.Row-1)) != 0
 		}
 		if c.Row >= 4 {
+			continue
+		}
+		// Only the first car approaching a turnout can move it. Queued
+		// choices take effect as soon as that car clears the points.
+		busy := claimed[c.Node]
+		for row := c.Row; row < 4; row++ {
+			node := c.switchAt(row)
+			if !claimed[node] && c.Answered[row] {
+				y.Right[node] = c.Reserved&(8>>row) != 0
+			}
+			claimed[node] = true
+		}
+		if busy {
 			continue
 		}
 		y.Tracks[c.Reserved].Reserved -= c.Length
@@ -311,6 +356,10 @@ func (y *Yard) reserve() bool {
 func (y *Yard) input(a Action) bool {
 	if a.Move != 0 {
 		return !y.Over && y.navigate(a.Move)
+	}
+	// Older recordings operated the physical switch for every car.
+	if a.Sequential && a.CarID != 0 {
+		return y.planSwitch(a)
 	}
 	i := a.Switch
 	if i < 0 || i >= 15 || y.Locked[i] || y.Over {
@@ -350,7 +399,7 @@ func (y *Yard) cross(index int) {
 				used += earlier.Length
 			}
 		}
-		c.Forced = used+c.Length > y.Rules.Capacity
+		c.Forced = c.Forced || used+c.Length > y.Rules.Capacity
 	}
 	c.Path = append(c.Path, c.Node)
 	c.Node = 2*c.Node + 1
@@ -414,6 +463,14 @@ func (y *Yard) step() {
 		if t.Active && y.Tick >= t.Due {
 			y.visit(i)
 		}
+	}
+	if tick, cars := y.nextTrain(); cars > 0 && y.Tick >= tick {
+		origin := y.Rules.Order[y.random(y.count())]
+		y.arrive(origin, cars, nil)
+		y.Arrivals++
+		y.Checkpoint = true
+		y.message("Extra train from " + y.Rules.Codes[origin])
+		y.sound("horn")
 	}
 	if y.Tick >= y.Next {
 		y.release()

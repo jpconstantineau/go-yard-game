@@ -8,7 +8,7 @@
   "FirstSwitchSeconds":3.5,
   "Names":["Boxcar","Tanker","Grain hopper","Gondola","Reefer","Flatcar"],
   "Lengths":[1650,1500,1750,1550,1950,1400],
-  "Capacity":33000,"LevelSize":25,"StrikeLimit":5,
+  "Capacity":33000,"LevelSize":20,"StrikeLimit":3,
   "Correct":10,"Miss":25,"Forced":10,"Departure":50,"Clean":100,"Full":250,
   "CycleSeconds":480,"WeatherSeconds":90
 }

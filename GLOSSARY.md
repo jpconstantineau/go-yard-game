@@ -75,7 +75,7 @@ Space on a **classification track** set aside for a moving **railcar**. Earlier 
 One continuous game of endless arcade survival, including any play resumed from a save.
 
 **Level**  
-A stage within a **run** that lasts for 25 correct assignments and sets the number of active **classification tracks** and the arrival cadence.
+A stage within a **run** that lasts for 20 correct assignments by default and sets the number of active **classification tracks** and the arrival cadence.
 
 **Attract mode**  
 The arcade presentation between games. A replay of the best **run** plays behind the Yardmaster title, high scores and menu.
